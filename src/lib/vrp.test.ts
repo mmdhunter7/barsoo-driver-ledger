@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { solveVrp, type VrpProblem } from "@/lib/vrp";
+import { mixesSlots, solveVrp, zoneMismatch, type VrpProblem } from "@/lib/vrp";
+import { detectCity, resolveCity } from "@/lib/geo";
 import { stopTimes } from "@/lib/time";
 
 // Points on a line (km): workplace at 0, driver A home at 10, driver B home at -10.
@@ -95,5 +96,83 @@ describe("separate women's service", () => {
     const s = solveVrp(p);
     const groupOf = new Map(p.passengers.map((x) => [x.id, x.group]));
     for (const r of s.routes) expect(new Set(r.passengerIds.map((id) => groupOf.get(id))).size).toBeLessThanOrEqual(1);
+  });
+});
+
+// Kerman people sit at +9/+8, Bardsir people at -9/-8; driver K lives in Kerman (+10), driver B in Bardsir (-10).
+function cityProblem(over: Partial<VrpProblem> = {}): VrpProblem {
+  const xs = [0, 10, -10, 9, 8, -9, -8];
+  return {
+    matrix: xs.map((a) => xs.map((b) => Math.abs(a - b) * 1000)),
+    depot: 0,
+    direction: "from_work",
+    vehicles: [
+      { id: "K", node: 1, capacity: 4, zone: "kerman" },
+      { id: "B", node: 2, capacity: 4, zone: "bardsir" },
+    ],
+    passengers: [
+      { id: "k1", node: 3, zone: "kerman", slot: "17:00" },
+      { id: "k2", node: 4, zone: "kerman", slot: "17:00" },
+      { id: "b1", node: 5, zone: "bardsir", slot: "17:00" },
+      { id: "b2", node: 6, zone: "bardsir", slot: "17:00" },
+    ],
+    ...over,
+  };
+}
+
+describe("city and hour rules (چینش بر اساس شهر و ساعت)", () => {
+  it("a Bardsir driver only carries Bardsir people and a Kerman driver only Kerman people", () => {
+    const s = solveVrp(cityProblem());
+    expect([...s.routes.find((r) => r.vehicleId === "K")!.passengerIds].sort()).toEqual(["k1", "k2"]);
+    expect([...s.routes.find((r) => r.vehicleId === "B")!.passengerIds].sort()).toEqual(["b1", "b2"]);
+    expect(s.unassigned).toEqual([]);
+  });
+
+  it("leaves people unassigned instead of mixing two cities in one vehicle", () => {
+    const p = cityProblem();
+    const s = solveVrp({ ...p, vehicles: [{ id: "K", node: 1, capacity: 4, zone: "kerman" }] });
+    expect([...s.routes[0]!.passengerIds].sort()).toEqual(["k1", "k2"]);
+    expect([...s.unassigned].sort()).toEqual(["b1", "b2"]);
+    expect(zoneMismatch(p, "K", "b1")).toBe(true);
+    expect(zoneMismatch(p, "K", "k1")).toBe(false);
+  });
+
+  it("never seats 17:00 and 18:00 people in the same vehicle", () => {
+    const p = cityProblem();
+    p.passengers = p.passengers.map((x) => ({ ...x, zone: "kerman", slot: x.id === "k2" || x.id === "b2" ? "18:00" : "17:00" }));
+    p.vehicles = [
+      { id: "K", node: 1, capacity: 4, zone: "kerman" },
+      { id: "K2", node: 2, capacity: 4, zone: "kerman" },
+    ];
+    const s = solveVrp(p);
+    for (const r of s.routes) {
+      const slots = new Set(r.passengerIds.map((id) => p.passengers.find((x) => x.id === id)!.slot));
+      expect(slots.size).toBeLessThanOrEqual(1);
+    }
+    expect(s.unassigned).toEqual([]);
+    expect(mixesSlots(p, ["k1"], "k2")).toBe(true);
+    expect(mixesSlots(p, ["k1"], "b1")).toBe(false);
+  });
+
+  it("with one vehicle and two hours, the second hour stays unassigned", () => {
+    const p = cityProblem();
+    p.passengers = [
+      { id: "k1", node: 3, zone: "kerman", slot: "17:00" },
+      { id: "k2", node: 4, zone: "kerman", slot: "18:00" },
+    ];
+    p.vehicles = [{ id: "K", node: 1, capacity: 4, zone: "kerman" }];
+    const s = solveVrp(p);
+    expect(s.routes[0]!.passengerIds).toHaveLength(1);
+    expect(s.unassigned).toHaveLength(1);
+  });
+});
+
+describe("city detection", () => {
+  it("detects Kerman and Bardsir from the location and lets the admin override it", () => {
+    expect(detectCity(30.29, 57.06)).toBe("kerman");
+    expect(detectCity(29.92, 56.58)).toBe("bardsir");
+    expect(resolveCity("bardsir", 30.29, 57.06)).toBe("bardsir");
+    expect(resolveCity(null, 30.29, 57.06)).toBe("kerman");
+    expect(resolveCity(null, null, null)).toBeNull();
   });
 });

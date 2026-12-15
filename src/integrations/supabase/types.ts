@@ -174,6 +174,7 @@ export type Database = {
       }
       drivers: {
         Row: {
+          city: string | null
           created_at: string
           emergency_phone: string | null
           id: string
@@ -185,6 +186,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          city?: string | null
           created_at?: string
           emergency_phone?: string | null
           id: string
@@ -195,6 +197,7 @@ export type Database = {
           vehicle_id?: string | null
         }
         Update: {
+          city?: string | null
           created_at?: string
           emergency_phone?: string | null
           id?: string
@@ -223,6 +226,7 @@ export type Database = {
       }
       employees: {
         Row: {
+          city: string | null
           created_at: string
           department: string | null
           gender: string | null
@@ -230,10 +234,12 @@ export type Database = {
           home_lat: number | null
           home_lng: number | null
           id: string
+          return_time: string | null
           transport_preference: string
         }
         ComputedFields: never
         Insert: {
+          city?: string | null
           created_at?: string
           department?: string | null
           gender?: string | null
@@ -241,9 +247,11 @@ export type Database = {
           home_lat?: number | null
           home_lng?: number | null
           id: string
+          return_time?: string | null
           transport_preference?: string
         }
         Update: {
+          city?: string | null
           created_at?: string
           department?: string | null
           gender?: string | null
@@ -251,6 +259,7 @@ export type Database = {
           home_lat?: number | null
           home_lng?: number | null
           id?: string
+          return_time?: string | null
           transport_preference?: string
         }
         Relationships: [

@@ -3,7 +3,7 @@ import { Bus, Clock, ExternalLink, Flag, MapPinned, Navigation, Phone, Route as 
 import { LeafletMap, routeTone, type MapLine, type MapMarker } from "@/components/map/LeafletMap";
 import { Button } from "@/components/ui/button";
 import { formatJalali, formatNumber, toFaDigits } from "@/lib/fa";
-import { googleMapsRouteUrl, type LatLng } from "@/lib/geo";
+import { DEFAULT_MAP_CENTER, googleMapsRouteUrl, type LatLng } from "@/lib/geo";
 import { MISSION_KIND_LABEL, type MissionKind } from "@/lib/sms";
 import type { MissionWithStops } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,7 @@ export function MissionCard({ mission: m, index = 0, showMap = false, highlightE
   const [open, setOpen] = useState(showMap);
   const map = useMemo(() => missionsToMap([m], highlightEmployeeId), [m, highlightEmployeeId]);
   const pts = missionPoints(m);
-  const center = pts[0] ?? { lat: 29.9275, lng: 56.5722 };
+  const center = pts[0] ?? DEFAULT_MAP_CENTER;
   const tone = routeTone(index);
   return (
     <article className="overflow-hidden rounded-3xl border bg-card shadow-soft">

@@ -16,8 +16,9 @@ import { useQuery } from "@tanstack/react-query";
 import { settingsQuery } from "@/lib/queries";
 import { uploadAvatar } from "@/hooks/use-avatar-url";
 import { createPerson, updatePerson } from "@/lib/users.functions";
-import { GENDER_LABEL, TRANSPORT_PREF_LABEL, toEnDigits } from "@/lib/fa";
+import { GENDER_LABEL, TRANSPORT_PREF_LABEL, toEnDigits, toFaDigits } from "@/lib/fa";
 import { readError } from "@/lib/errors";
+import { CITIES, CITY_IDS, DEFAULT_MAP_CENTER, detectCity, isCityId, type CityId } from "@/lib/geo";
 import type { DriverWithRefs, EmployeeWithRefs, Vehicle } from "@/lib/queries";
 
 type Role = "driver" | "employee";
@@ -41,6 +42,8 @@ type FormState = {
   homeLng: string;
   transportPreference: "both" | "morning" | "afternoon" | "none";
   gender: "male" | "female" | "";
+  city: "auto" | CityId;
+  returnTime: string;
 };
 
 const EMPTY: FormState = {
@@ -62,6 +65,8 @@ const EMPTY: FormState = {
   homeLng: "",
   transportPreference: "both",
   gender: "",
+  city: "auto",
+  returnTime: "",
 };
 
 function numOrNull(v: string): number | null {
@@ -91,6 +96,7 @@ function fromDriver(d: DriverWithRefs): FormState {
     startAddress: d.start_address ?? "",
     startLat: d.start_lat?.toString() ?? "",
     startLng: d.start_lng?.toString() ?? "",
+    city: isCityId(d.city) ? d.city : "auto",
   };
 }
 
@@ -108,6 +114,8 @@ function fromEmployee(e: EmployeeWithRefs): FormState {
     homeLng: e.home_lng?.toString() ?? "",
     transportPreference: (e.transport_preference as FormState["transportPreference"]) ?? "both",
     gender: e.gender === "male" || e.gender === "female" ? e.gender : "",
+    city: isCityId(e.city) ? e.city : "auto",
+    returnTime: e.return_time?.slice(0, 5) ?? "",
   };
 }
 
@@ -129,7 +137,8 @@ export function PersonDialog(props: {
   const queryClient = useQueryClient();
   const create = useServerFn(createPerson);
   const { data: settings } = useQuery(settingsQuery);
-  const center = { lat: settings?.workplace_lat ?? 29.9275, lng: settings?.workplace_lng ?? 56.5722 };
+  const center = DEFAULT_MAP_CENTER;
+  const defaultReturn = settings?.afternoon_departure_time?.slice(0, 5) ?? "16:00";
   const update = useServerFn(updatePerson);
 
   useEffect(() => {
@@ -172,6 +181,7 @@ export function PersonDialog(props: {
       startAddress: form.startAddress || null,
       startLat: numOrNull(form.startLat),
       startLng: numOrNull(form.startLng),
+      city: form.city === "auto" ? null : form.city,
     };
     const employeeData = {
       department: form.department || null,
@@ -180,6 +190,8 @@ export function PersonDialog(props: {
       homeLng: numOrNull(form.homeLng),
       transportPreference: form.transportPreference,
       gender: form.gender || null,
+      city: form.city === "auto" ? null : form.city,
+      returnTime: form.returnTime || null,
     };
     try {
       if (editingId) {
@@ -252,6 +264,7 @@ export function PersonDialog(props: {
                   fallbackCenter={center}
                 />
               </F>
+              <CityField value={form.city} onChange={(v) => set("city", v)} at={point(form.startLat, form.startLng)} />
             </Group>
           ) : (
             <Group title="محل سکونت و سرویس">
@@ -281,6 +294,10 @@ export function PersonDialog(props: {
                   fallbackCenter={center}
                 />
               </F>
+              <CityField value={form.city} onChange={(v) => set("city", v)} at={point(form.homeLat, form.homeLng)} />
+              <F label={`ساعت برگشت عصر (خالی = ${toFaDigits(defaultReturn)})`}>
+                <Input type="time" dir="ltr" aria-label="ساعت برگشت عصر" value={form.returnTime} onChange={(e) => set("returnTime", e.target.value)} />
+              </F>
             </Group>
           )}
 
@@ -293,6 +310,21 @@ export function PersonDialog(props: {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function CityField({ value, onChange, at }: { value: "auto" | CityId; onChange: (v: "auto" | CityId) => void; at: { lat: number; lng: number } | null }) {
+  const detected = at ? CITIES[detectCity(at.lat, at.lng)].label : null;
+  return (
+    <F label="شهر (برای چینش هوشمند)">
+      <Select value={value} onValueChange={(v) => onChange(v as "auto" | CityId)}>
+        <SelectTrigger aria-label="شهر"><SelectValue /></SelectTrigger>
+        <SelectContent dir="rtl">
+          <SelectItem value="auto">{detected ? `تشخیص خودکار: ${detected}` : "تشخیص خودکار از روی نقشه"}</SelectItem>
+          {CITY_IDS.map((id) => <SelectItem key={id} value={id}>{CITIES[id].label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </F>
   );
 }
 

@@ -1,14 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
-import { AlertTriangle, Bus, CheckCircle2, ChevronDown, Loader2, MapPinOff, Moon, Route as RouteIcon, Save, Sparkles, Sun, Users } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, Bus, CheckCircle2, ChevronDown, Loader2, MapPinOff, Moon, Route as RouteIcon, Save, Search, Sparkles, Sun, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/AppShell";
 import { LeafletMap, routeTone, type MapLine, type MapMarker } from "@/components/map/LeafletMap";
 import { MissionCard, missionsToMap } from "@/components/missions/MissionView";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -16,9 +17,9 @@ import { RestrictionsPanel } from "@/components/planning/RestrictionsPanel";
 import { driversQuery, employeesQuery, missionsByDateQuery, restrictionsQuery, settingsQuery, type DriverWithRefs, type EmployeeWithRefs } from "@/lib/queries";
 import { getRouteShapes, getTravelMatrix } from "@/lib/routing.functions";
 import { saveMissions, sendMissionSms } from "@/lib/missions.functions";
-import { costOf, isForbidden, mixesGroups, optimizeOrder, solveVrp, type VrpProblem } from "@/lib/vrp";
+import { costOf, isForbidden, mixesGroups, mixesSlots, optimizeOrder, solveVrp, zoneMismatch, type VrpProblem } from "@/lib/vrp";
 import { iranToday, stopTimes } from "@/lib/time";
-import { isValidLatLng } from "@/lib/geo";
+import { CITIES, CITY_IDS, DEFAULT_MAP_CENTER, isValidLatLng, resolveCity, type CityId } from "@/lib/geo";
 import { formatJalali, formatNumber, toFaDigits } from "@/lib/fa";
 import { readError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -82,6 +83,9 @@ function PlanningPage() {
   const [busy, setBusy] = useState<null | "solve" | "save">(null);
   const [fit, setFit] = useState(0);
   const [separateWomen, setSeparateWomen] = useState<boolean | null>(null);
+  // Return times changed for this planning session only (employee id → HH:MM).
+  const [timeOverride, setTimeOverride] = useState<Map<string, string>>(new Map());
+  const [bulkTime, setBulkTime] = useState("");
 
   const saved = useQuery(missionsByDateQuery(date));
   const savedOfKind = (saved.data ?? []).filter((m) => m.kind === kind);
@@ -101,6 +105,28 @@ function PlanningPage() {
   const separate = separateWomen ?? womenCount >= WOMEN_SEPARATE_THRESHOLD;
   const capacity = activeFleet.reduce((s, d) => s + (d.vehicle?.capacity ?? 0), 0);
 
+  const empCity = (e: EmployeeWithRefs): CityId | null => resolveCity(e.city, e.home_lat, e.home_lng);
+  const driverCity = (d: DriverWithRefs): CityId | null => resolveCity(d.city, d.start_lat, d.start_lng);
+  const cityLabel = (c: CityId | null | undefined) => (c ? CITIES[c].label : "");
+  // Different return times exist only in the afternoon; in the morning everyone shares one arrival time.
+  const timeOf = (e: EmployeeWithRefs) => (kind === "afternoon" ? (timeOverride.get(e.id) ?? e.return_time?.slice(0, 5) ?? anchor) : anchor);
+  const setTime = (ids: string[], t: string) => {
+    if (!/^\d{2}:\d{2}$/.test(t)) return;
+    setTimeOverride((m) => {
+      const n = new Map(m);
+      ids.forEach((id) => n.set(id, t));
+      return n;
+    });
+    setPlan(null);
+  };
+  const cityStats = CITY_IDS.map((c) => {
+    const people = activeRiders.filter((e) => empCity(e) === c);
+    const cars = activeFleet.filter((d) => driverCity(d) === c);
+    const byTime = new Map<string, number>();
+    people.forEach((e) => byTime.set(timeOf(e), (byTime.get(timeOf(e)) ?? 0) + 1));
+    return { city: c, people: people.length, cars: cars.length, seats: cars.reduce((s, d) => s + (d.vehicle?.capacity ?? 0), 0), times: [...byTime.entries()].sort(([a], [b]) => a.localeCompare(b)) };
+  });
+
   const driverById = useMemo(() => new Map(drivers.map((d) => [d.id, d])), [drivers]);
   const empById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
 
@@ -113,7 +139,7 @@ function PlanningPage() {
     return {
       distance: costOf(problem, driverId, ids),
       duration: legs.reduce((a, b) => a + b, 0),
-      times: stopTimes({ kind, anchor, legSeconds: legs }),
+      times: stopTimes({ kind, anchor: problem.passengers.find((p) => p.id === ids[0])?.slot ?? anchor, legSeconds: legs }),
     };
   }
 
@@ -151,8 +177,8 @@ function PlanningPage() {
         matrix: mx.distances,
         depot: 0,
         direction: kind === "morning" ? "to_work" : "from_work",
-        vehicles: activeFleet.map((d, i) => ({ id: d.id, node: 1 + i, capacity: d.vehicle!.capacity })),
-        passengers: activeRiders.map((e, i) => ({ id: e.id, node: 1 + activeFleet.length + i, group: e.gender === "female" ? "female" : "male" })),
+        vehicles: activeFleet.map((d, i) => ({ id: d.id, node: 1 + i, capacity: d.vehicle!.capacity, zone: driverCity(d)! })),
+        passengers: activeRiders.map((e, i) => ({ id: e.id, node: 1 + activeFleet.length + i, group: e.gender === "female" ? "female" : "male", zone: empCity(e)!, slot: timeOf(e) })),
         separateGroups: separate,
         forbidden: restrictions.map((r) => [r.driver_id, r.employee_id] as [string, string]),
       };
@@ -178,7 +204,10 @@ function PlanningPage() {
   async function move(passengerId: string, from: string | null, to: string | null) {
     if (!plan || from === to) return;
     if (to && isForbidden(plan.problem, to, passengerId)) return void toast.error("این مسافر طبق محدودیت همسفری نباید با این راننده برود");
-    if (to && mixesGroups(plan.problem, plan.routes.find((r) => r.driverId === to)?.passengerIds ?? [], passengerId)) return void toast.error("سرویس بانوان و آقایان جداست؛ این مسافر را به خودروی هم‌گروه منتقل کنید");
+    const target = plan.routes.find((r) => r.driverId === to)?.passengerIds ?? [];
+    if (to && mixesSlots(plan.problem, target, passengerId)) return void toast.error("ساعت برگشت این مسافر با سرنشینان این خودرو یکی نیست");
+    if (to && mixesGroups(plan.problem, target, passengerId)) return void toast.error("سرویس بانوان و آقایان جداست؛ این مسافر را به خودروی هم‌گروه منتقل کنید");
+    if (to && zoneMismatch(plan.problem, to, passengerId) && !window.confirm("این خودرو برای شهر دیگری است. با وجود این، مسافر به آن منتقل شود؟")) return;
     const p = plan;
     let routes = p.routes.map((r) => ({ ...r, passengerIds: [...r.passengerIds] }));
     let unassigned = p.unassigned.filter((x) => x !== passengerId);
@@ -289,7 +318,7 @@ function PlanningPage() {
             <div className="text-sm font-bold">روز سرویس</div>
             <div className="flex gap-2 overflow-x-auto pb-1">
               {days.map((d, i) => (
-                <button key={d} onClick={() => { setDate(d); setPlan(null); }} className={cn("shrink-0 rounded-2xl border px-3 py-2 text-sm transition", d === date ? "border-primary bg-accent font-bold text-accent-foreground" : "hover:bg-muted")}>
+                <button key={d} onClick={() => { setDate(d); setPlan(null); setTimeOverride(new Map()); }} className={cn("shrink-0 rounded-2xl border px-3 py-2 text-sm transition", d === date ? "border-primary bg-accent font-bold text-accent-foreground" : "hover:bg-muted")}>
                   <div>{i === 0 ? "امروز" : i === 1 ? "فردا" : formatJalali(`${d}T12:00:00Z`, { weekday: "long" })}</div>
                   <div className="text-xs text-muted-foreground">{formatJalali(`${d}T12:00:00Z`, { month: "long", day: "numeric" })}</div>
                 </button>
@@ -301,7 +330,7 @@ function PlanningPage() {
                   <I className="h-4 w-4" />{l}
                 </button>
               ))}
-              <span className="self-center text-xs text-muted-foreground">{kind === "morning" ? `رسیدن به محل کار: ${toFaDigits(anchor)}` : `حرکت از محل کار: ${toFaDigits(anchor)}`}</span>
+              <span className="self-center text-xs text-muted-foreground">{kind === "morning" ? `رسیدن به محل کار: ${toFaDigits(anchor)}` : `ساعت پیش‌فرض حرکت: ${toFaDigits(anchor)}`}</span>
             </div>
           </div>
           <Button variant="hero" size="xl" onClick={run} disabled={busy !== null} className="w-full lg:w-auto">
@@ -311,9 +340,29 @@ function PlanningPage() {
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <Mini icon={Users} label="مسافران این نوبت" value={`${toFaDigits(activeRiders.length)} نفر`} />
-          <Mini icon={Bus} label="خودروهای آماده" value={`${toFaDigits(activeFleet.length)} خودرو`} />
+          <Mini icon={Bus} label="سرویس‌های فعال" value={`${toFaDigits(activeFleet.length)} خودرو`} />
           <Mini icon={CheckCircle2} label="ظرفیت کل" value={`${toFaDigits(capacity)} صندلی`} warn={capacity < activeRiders.length} />
         </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="خلاصهٔ شهرها">
+          {cityStats.map((c) => {
+            const short = c.people > c.seats;
+            return (
+              <div key={c.city} className={cn("rounded-2xl border px-4 py-3 text-sm", short ? "border-destructive/40 bg-destructive/5" : "bg-muted/40")}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold">{CITIES[c.city].label}</span>
+                  <span className={cn("text-xs", short ? "font-bold text-destructive" : "text-muted-foreground")}>{toFaDigits(c.people)} نفر · {toFaDigits(c.cars)} سرویس · {toFaDigits(c.seats)} صندلی{short ? " — صندلی کم است" : ""}</span>
+                </div>
+                {kind === "afternoon" && c.times.length ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {c.times.map(([t, n]) => <span key={t} className="rounded-full bg-background px-2 py-0.5 text-xs">ساعت {toFaDigits(t)}: {toFaDigits(n)} نفر</span>)}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs leading-6 text-muted-foreground">هر سرویس فقط افراد شهرِ رانندهٔ خودش را می‌برد{kind === "afternoon" ? " و فقط افرادی که ساعت برگشتشان یکی است" : ""}.</p>
 
         <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl border bg-muted/40 px-4 py-3 text-sm">
           <span className="min-w-0">
@@ -326,8 +375,26 @@ function PlanningPage() {
         </label>
 
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          <PickList title="حاضرین (کسی را که امروز نمی‌آید بردارید)" items={riders.map((e) => ({ id: e.id, label: e.profile.full_name, sub: e.department ?? undefined }))} off={offEmployees} setOff={(s) => { setOffEmployees(s); setPlan(null); }} />
-          <PickList title="خودروهای شرکت‌کننده" items={fleet.map((d) => ({ id: d.id, label: d.profile.full_name, sub: `${d.vehicle!.model} · ${toFaDigits(d.vehicle!.capacity)} نفر` }))} off={offDrivers} setOff={(s) => { setOffDrivers(s); setPlan(null); }} />
+          <PickList
+            title="حاضرین (کسی را که امروز نمی‌آید بردارید)"
+            searchLabel="جست‌وجوی حاضرین"
+            items={riders.map((e) => ({
+              id: e.id,
+              label: e.profile.full_name,
+              sub: [cityLabel(empCity(e)), e.department].filter(Boolean).join(" · "),
+              extra: kind === "afternoon" ? <input type="time" dir="ltr" aria-label={`ساعت برگشت ${e.profile.full_name}`} value={timeOf(e)} onChange={(ev) => setTime([e.id], ev.target.value)} className="h-8 shrink-0 rounded-lg border bg-background px-1.5 text-xs" /> : undefined,
+            }))}
+            off={offEmployees}
+            setOff={(s) => { setOffEmployees(s); setPlan(null); }}
+            toolbar={kind === "afternoon" ? (
+              <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2 text-xs">
+                <span className="text-muted-foreground">ساعت برگشت همهٔ انتخاب‌شده‌ها:</span>
+                <input type="time" dir="ltr" aria-label="ساعت برگشت همه" value={bulkTime} onChange={(ev) => setBulkTime(ev.target.value)} className="h-8 rounded-lg border bg-background px-1.5" />
+                <Button type="button" size="sm" variant="outline" disabled={!bulkTime} onClick={() => setTime(activeRiders.map((e) => e.id), bulkTime)}>اعمال</Button>
+              </div>
+            ) : undefined}
+          />
+          <PickList title="سرویس‌های فعال" searchLabel="جست‌وجوی سرویس‌های فعال" items={fleet.map((d) => ({ id: d.id, label: d.profile.full_name, sub: `${cityLabel(driverCity(d))} · ${d.vehicle!.model} · ${toFaDigits(d.vehicle!.capacity)} نفر` }))} off={offDrivers} setOff={(s) => { setOffDrivers(s); setPlan(null); }} />
         </div>
 
         <RestrictionsPanel restrictions={restrictions} drivers={drivers} employees={employees} onChanged={() => setPlan(null)} />
@@ -352,7 +419,7 @@ function PlanningPage() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_1fr]">
         <div className="xl:sticky xl:top-24 xl:self-start">
-          <LeafletMap center={workplace} zoom={12} markers={mapData.markers} lines={mapData.lines} fitKey={`${fit}-${plan ? "p" : savedOfKind.length}-${date}-${kind}`} className="h-[55vh] min-h-80 xl:h-[70vh]" />
+          <LeafletMap center={DEFAULT_MAP_CENTER} zoom={12} markers={mapData.markers} lines={mapData.lines} fitKey={`${fit}-${plan ? "p" : savedOfKind.length}-${date}-${kind}`} className="h-[55vh] min-h-80 xl:h-[70vh]" />
           {plan?.source === "estimate" ? <p className="mt-2 text-xs text-warning-foreground">مسیرها تقریبی هستند (سرویس جاده‌ای در دسترس نبود).</p> : null}
         </div>
 
@@ -374,11 +441,14 @@ function PlanningPage() {
 
               {plan.unassigned.length ? (
                 <div className="rounded-3xl border border-destructive/40 bg-destructive/5 p-4">
-                  <div className="flex items-center gap-2 font-bold text-destructive"><AlertTriangle className="h-4 w-4" /> {toFaDigits(plan.unassigned.length)} نفر جا نشدند (ظرفیت کافی نیست یا محدودیت همسفری مانع شد)</div>
+                  <div className="flex items-center gap-2 font-bold text-destructive"><AlertTriangle className="h-4 w-4" /> {toFaDigits(plan.unassigned.length)} نفر جا نشدند (سرویسِ همان شهر و ساعت کافی نیست یا محدودیت همسفری مانع شد)</div>
                   <ul className="mt-2 space-y-2">
                     {plan.unassigned.map((id) => (
                       <li key={id} className="flex items-center justify-between gap-2 text-sm">
-                        <span>{empById.get(id)?.profile.full_name}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate">{empById.get(id)?.profile.full_name}</span>
+                          <span className="block text-xs text-muted-foreground">{passengerTag(plan, id)} — سرویس خالی ندارد</span>
+                        </span>
                         <MoveSelect plan={plan} driverById={driverById} passengerId={id} current={null} onMove={(to) => move(id, null, to)} />
                       </li>
                     ))}
@@ -395,7 +465,7 @@ function PlanningPage() {
                       <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl text-primary-foreground", `bg-route-${tone}`)}><Bus className="h-5 w-5" /></span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-bold">{d.profile.full_name}</div>
-                        <div className="truncate text-xs text-muted-foreground">{d.vehicle?.model} · {toFaDigits(d.vehicle?.plate_number)}</div>
+                        <div className="truncate text-xs text-muted-foreground">{[cityLabel(driverCity(d)), plan.kind === "afternoon" && r.passengerIds.length ? `ساعت ${toFaDigits(r.times.start)}` : "", d.vehicle?.model, toFaDigits(d.vehicle?.plate_number)].filter(Boolean).join(" · ")}</div>
                       </div>
                       <div className="text-left text-xs">
                         <div className="font-bold">{toFaDigits(r.passengerIds.length)}/{toFaDigits(d.vehicle?.capacity ?? 0)} نفر</div>
@@ -446,6 +516,13 @@ function PlanningPage() {
   );
 }
 
+/** "بردسیر · ساعت ۱۸:۰۰" for a passenger of the computed plan. */
+function passengerTag(plan: Plan, id: string): string {
+  const p = plan.problem.passengers.find((x) => x.id === id);
+  const city = p?.zone && p.zone in CITIES ? CITIES[p.zone as CityId].label : "";
+  return [city, plan.kind === "afternoon" && p?.slot ? `ساعت ${toFaDigits(p.slot)}` : ""].filter(Boolean).join(" · ");
+}
+
 function MoveSelect({ plan, driverById, passengerId, current, onMove }: { plan: Plan; driverById: Map<string, DriverWithRefs>; passengerId: string; current: string | null; onMove: (to: string | null) => void }) {
   return (
     <Select value={current ?? "none"} onValueChange={(v) => onMove(v === "none" ? null : v)}>
@@ -457,10 +534,13 @@ function MoveSelect({ plan, driverById, passengerId, current, onMove }: { plan: 
         {plan.routes.map((r) => {
           const d = driverById.get(r.driverId)!;
           const full = r.passengerIds.length >= (d.vehicle?.capacity ?? 0) && r.driverId !== current;
-          const blocked = r.driverId !== current && isForbidden(plan.problem, r.driverId, passengerId);
+          const other = r.driverId !== current;
+          const blocked = other && isForbidden(plan.problem, r.driverId, passengerId);
+          const wrongTime = other && mixesSlots(plan.problem, r.passengerIds, passengerId);
+          const wrongCity = other && zoneMismatch(plan.problem, r.driverId, passengerId);
           return (
-            <SelectItem key={r.driverId} value={r.driverId} disabled={full || blocked}>
-              {r.driverId === current ? "همین خودرو" : `به ${d.profile.full_name}`} ({toFaDigits(r.passengerIds.length)}/{toFaDigits(d.vehicle?.capacity ?? 0)}){blocked ? " — محدودیت همسفری" : ""}
+            <SelectItem key={r.driverId} value={r.driverId} disabled={full || blocked || wrongTime}>
+              {r.driverId === current ? "همین خودرو" : `به ${d.profile.full_name}`} ({toFaDigits(r.passengerIds.length)}/{toFaDigits(d.vehicle?.capacity ?? 0)}){blocked ? " — محدودیت همسفری" : wrongTime ? " — ساعت دیگر" : wrongCity ? " — شهر دیگر" : ""}
             </SelectItem>
           );
         })}
@@ -481,8 +561,11 @@ function Mini({ icon: Icon, label, value, warn }: { icon: typeof Users; label: s
   );
 }
 
-function PickList({ title, items, off, setOff }: { title: string; items: { id: string; label: string; sub?: string | undefined }[]; off: Set<string>; setOff: (s: Set<string>) => void }) {
+function PickList({ title, searchLabel, items, off, setOff, toolbar }: { title: string; searchLabel: string; items: { id: string; label: string; sub?: string | undefined; extra?: ReactNode }[]; off: Set<string>; setOff: (s: Set<string>) => void; toolbar?: ReactNode }) {
   const on = items.length - items.filter((i) => off.has(i.id)).length;
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? items.filter((i) => `${i.label} ${i.sub ?? ""}`.toLowerCase().includes(needle)) : items;
   return (
     <Collapsible className="rounded-2xl border">
       <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 px-4 py-3 text-sm">
@@ -494,10 +577,15 @@ function PickList({ title, items, off, setOff }: { title: string; items: { id: s
           <button className="text-primary" onClick={() => setOff(new Set())}>انتخاب همه</button>
           <button className="text-muted-foreground" onClick={() => setOff(new Set(items.map((i) => i.id)))}>برداشتن همه</button>
         </div>
+        {toolbar}
+        <div className="relative px-3 pb-2">
+          <Search className="pointer-events-none absolute right-6 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجو…" aria-label={searchLabel} className="h-9 pr-9" />
+        </div>
         <ul className="grid max-h-64 gap-1 overflow-y-auto px-2 pb-2 sm:grid-cols-2">
-          {items.map((i) => (
-            <li key={i.id}>
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-sm hover:bg-muted">
+          {shown.map((i) => (
+            <li key={i.id} className="flex items-center gap-1">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-sm hover:bg-muted">
                 <Checkbox
                   checked={!off.has(i.id)}
                   onCheckedChange={(v) => {
@@ -512,8 +600,10 @@ function PickList({ title, items, off, setOff }: { title: string; items: { id: s
                   {i.sub ? <span className="block truncate text-xs text-muted-foreground">{i.sub}</span> : null}
                 </span>
               </label>
+              {i.extra}
             </li>
           ))}
+          {items.length && !shown.length ? <li className="px-2 py-3 text-xs text-muted-foreground">موردی با این جست‌وجو پیدا نشد.</li> : null}
           {!items.length ? <li className="px-2 py-3 text-xs text-muted-foreground">موردی آماده نیست.</li> : null}
         </ul>
       </CollapsibleContent>

@@ -21,6 +21,14 @@ const optText = z
   .transform((v) => (v ? v : null));
 const optNum = z.number().finite().optional().nullable().transform((v) => (v === undefined ? null : v));
 
+const optCity = z.enum(["kerman", "bardsir"]).optional().nullable().transform((v) => v ?? null);
+const optTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "ساعت برگشت معتبر نیست")
+  .optional()
+  .nullable()
+  .transform((v) => v ?? null);
+
 const baseFields = {
   fullName: z.string().trim().min(2, "نام کامل را وارد کنید").max(120),
   personnelId: optText,
@@ -35,6 +43,7 @@ const driverFields = z.object({
   startAddress: optText,
   startLat: optNum,
   startLng: optNum,
+  city: optCity,
 });
 
 const employeeFields = z.object({
@@ -44,6 +53,8 @@ const employeeFields = z.object({
   homeLng: optNum,
   transportPreference: z.enum(["both", "morning", "afternoon", "none"]),
   gender: z.enum(["male", "female"]).optional().nullable().transform((v) => v ?? null),
+  city: optCity,
+  returnTime: optTime,
 });
 
 const createSchema = z.discriminatedUnion("role", [
@@ -134,6 +145,7 @@ export const createPerson = createServerFn({ method: "POST" })
           start_address: data.driver.startAddress,
           start_lat: data.driver.startLat,
           start_lng: data.driver.startLng,
+          city: data.driver.city,
         });
         if (d.error) throw new Error(personDatabaseError(d.error.message));
       } else {
@@ -145,6 +157,8 @@ export const createPerson = createServerFn({ method: "POST" })
           home_lng: data.employee.homeLng,
           transport_preference: data.employee.transportPreference,
           gender: data.employee.gender,
+          city: data.employee.city,
+          return_time: data.employee.returnTime,
         });
         if (e.error) throw new Error(e.error.message);
       }
@@ -186,6 +200,7 @@ export const updatePerson = createServerFn({ method: "POST" })
           start_address: data.driver.startAddress,
           start_lat: data.driver.startLat,
           start_lng: data.driver.startLng,
+          city: data.driver.city,
         })
         .eq("id", data.id);
       if (d.error) throw new Error(personDatabaseError(d.error.message));
@@ -199,6 +214,8 @@ export const updatePerson = createServerFn({ method: "POST" })
           home_lng: data.employee.homeLng,
           transport_preference: data.employee.transportPreference,
           gender: data.employee.gender,
+          city: data.employee.city,
+          return_time: data.employee.returnTime,
         })
         .eq("id", data.id);
       if (e.error) throw new Error(e.error.message);

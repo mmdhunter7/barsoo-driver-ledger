@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { settingsQuery } from "@/lib/queries";
 import { toEnDigits } from "@/lib/fa";
+import { DEFAULT_MAP_CENTER } from "@/lib/geo";
 import { LocationPicker } from "@/components/map/LocationPicker";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
@@ -65,7 +66,7 @@ function SettingsPage() {
             <LocationPicker
               value={Number.isFinite(Number(toEnDigits(f.lat))) && f.lat && f.lng ? { lat: Number(toEnDigits(f.lat)), lng: Number(toEnDigits(f.lng)) } : null}
               onChange={(p) => setF((x) => ({ ...x, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) }))}
-              fallbackCenter={{ lat: 29.9275, lng: 56.5722 }}
+              fallbackCenter={DEFAULT_MAP_CENTER}
             />
             <p className="text-xs leading-6 text-muted-foreground">همهٔ مسیرهای صبح به این نقطه ختم می‌شوند و مسیرهای عصر از آن شروع می‌شوند؛ پین را دقیقاً روی درِ ورودی کارکنان بگذارید.</p>
           </div>

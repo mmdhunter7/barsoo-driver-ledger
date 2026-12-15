@@ -3,8 +3,10 @@
 // Pure and synchronous so it runs in the browser and in tests.
 
 export type Direction = "to_work" | "from_work";
-export type VrpVehicle = { id: string; node: number; capacity: number };
-export type VrpPassenger = { id: string; node: number; group?: string };
+/** `zone` (e.g. a city): a vehicle with a zone only carries passengers of the same zone. */
+export type VrpVehicle = { id: string; node: number; capacity: number; zone?: string };
+/** `slot` (e.g. a departure time): passengers of different slots never share a vehicle. */
+export type VrpPassenger = { id: string; node: number; group?: string; zone?: string; slot?: string };
 export type VrpProblem = {
   /** cost[i][j] = road distance (meters) from node i to node j */
   matrix: number[][];
@@ -39,7 +41,13 @@ function makeCtx(problem: VrpProblem): Ctx {
     const n = nodeOf.get(pid);
     if (n !== undefined) ban.add(banKey(vid, n));
   }
-  const grp = problem.separateGroups ? new Map(problem.passengers.map((p) => [p.node, p.group ?? ""])) : undefined;
+  // Zones behave like bans: a vehicle never takes a passenger from another zone.
+  for (const v of problem.vehicles) {
+    if (v.zone === undefined) continue;
+    for (const p of problem.passengers) if (p.zone !== undefined && p.zone !== v.zone) ban.add(banKey(v.id, p.node));
+  }
+  const slotted = problem.passengers.some((p) => p.slot !== undefined);
+  const grp = problem.separateGroups || slotted ? new Map(problem.passengers.map((p) => [p.node, `${problem.separateGroups ? (p.group ?? "") : ""}|${p.slot ?? ""}`])) : undefined;
   return grp ? { m: problem.matrix, depot: problem.depot, dir: problem.direction, ban, grp } : { m: problem.matrix, depot: problem.depot, dir: problem.direction, ban };
 }
 
@@ -50,6 +58,20 @@ export function mixesGroups(problem: VrpProblem, passengerIds: string[], passeng
   const groupOf = new Map(problem.passengers.map((p) => [p.id, p.group ?? ""]));
   const g = groupOf.get(passengerId);
   return passengerIds.some((id) => id !== passengerId && groupOf.get(id) !== g);
+}
+
+/** True when this passenger's slot (departure time) differs from the passengers already in the vehicle. */
+export function mixesSlots(problem: VrpProblem, passengerIds: string[], passengerId: string): boolean {
+  const slotOf = new Map(problem.passengers.map((p) => [p.id, p.slot]));
+  const s = slotOf.get(passengerId);
+  return passengerIds.some((id) => id !== passengerId && slotOf.get(id) !== s);
+}
+
+/** True when the vehicle and the passenger belong to different zones (cities). */
+export function zoneMismatch(problem: VrpProblem, vehicleId: string, passengerId: string): boolean {
+  const v = problem.vehicles.find((x) => x.id === vehicleId)?.zone;
+  const p = problem.passengers.find((x) => x.id === passengerId)?.zone;
+  return v !== undefined && p !== undefined && v !== p;
 }
 
 export function isForbidden(problem: VrpProblem, vehicleId: string, passengerId: string): boolean {
