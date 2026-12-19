@@ -134,9 +134,6 @@ function AdminDashboard() {
           ))}
         </div>
       </section>
-          ))}
-        </div>
-      </section>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <Breakdown title="ترکیب کارکنان" rows={genderRows} total={total} />
