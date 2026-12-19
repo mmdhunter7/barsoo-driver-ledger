@@ -133,6 +133,18 @@
   --gradient-text: linear-gradient(100deg, var(--primary-glow), var(--cyan) 40%, oklch(0.9 0.1 175));
   --gradient-violet: linear-gradient(135deg, var(--electric), var(--violet));
   --gradient-sunrise: linear-gradient(135deg, var(--warning), oklch(0.7 0.18 40));
+  --tone-teal: linear-gradient(135deg, oklch(0.6 0.12 185), oklch(0.48 0.11 215));
+  --tone-blue: linear-gradient(135deg, oklch(0.58 0.15 245), oklch(0.46 0.17 270));
+  --tone-violet: linear-gradient(135deg, oklch(0.58 0.18 295), oklch(0.46 0.19 320));
+  --tone-rose: linear-gradient(135deg, oklch(0.62 0.19 10), oklch(0.5 0.2 345));
+  --tone-amber: linear-gradient(135deg, oklch(0.64 0.16 65), oklch(0.54 0.19 35));
+  --tone-emerald: linear-gradient(135deg, oklch(0.6 0.15 155), oklch(0.48 0.12 180));
+  --tone-indigo: linear-gradient(135deg, oklch(0.52 0.17 275), oklch(0.4 0.16 300));
+  --tone-slate: linear-gradient(135deg, oklch(0.5 0.06 240), oklch(0.36 0.07 262));
+  --gradient-dashboard: radial-gradient(640px 320px at 100% 0%, color-mix(in oklab, var(--primary) 26%, transparent), transparent 70%),
+    radial-gradient(560px 320px at 0% 100%, color-mix(in oklab, var(--violet) 20%, transparent), transparent 70%),
+    radial-gradient(420px 260px at 45% 40%, color-mix(in oklab, var(--warning) 12%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in oklab, var(--cyan) 12%, var(--card)), color-mix(in oklab, var(--electric) 10%, var(--card)));
   --shadow-soft: 0 1px 2px color-mix(in oklab, var(--navy) 6%, transparent), 0 8px 24px -12px color-mix(in oklab, var(--navy) 18%, transparent);
   --shadow-elegant: 0 20px 50px -20px color-mix(in oklab, var(--primary) 55%, transparent);
   --shadow-glow: 0 0 0 1px color-mix(in oklab, var(--primary) 40%, transparent), 0 10px 40px -8px color-mix(in oklab, var(--primary) 60%, transparent);
@@ -171,6 +183,33 @@
   }
 }
 
+@utility bg-tone-teal {
+  background-image: var(--tone-teal);
+}
+@utility bg-tone-blue {
+  background-image: var(--tone-blue);
+}
+@utility bg-tone-violet {
+  background-image: var(--tone-violet);
+}
+@utility bg-tone-rose {
+  background-image: var(--tone-rose);
+}
+@utility bg-tone-amber {
+  background-image: var(--tone-amber);
+}
+@utility bg-tone-emerald {
+  background-image: var(--tone-emerald);
+}
+@utility bg-tone-indigo {
+  background-image: var(--tone-indigo);
+}
+@utility bg-tone-slate {
+  background-image: var(--tone-slate);
+}
+@utility bg-gradient-dashboard {
+  background-image: var(--gradient-dashboard);
+}
 @utility bg-gradient-brand {
   background-image: var(--gradient-brand);
 }

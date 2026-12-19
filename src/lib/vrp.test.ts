@@ -86,6 +86,15 @@ describe("pickup times", () => {
 });
 
 describe("separate women's service", () => {
+  it("seats women by route when separation is off: two share one vehicle, the third rides the other", () => {
+    const base = lineProblem(4, 4);
+    const women = new Set(["p9", "p8", "m9"]);
+    const p: VrpProblem = { ...base, passengers: base.passengers.map((x) => ({ ...x, group: women.has(x.id) ? "female" : "male" })) };
+    const s = solveVrp(p);
+    expect(s.unassigned).toEqual([]);
+    expect([...s.routes.find((r) => r.vehicleId === "A")!.passengerIds].sort()).toEqual(["p7", "p8", "p9"]);
+    expect([...s.routes.find((r) => r.vehicleId === "B")!.passengerIds].sort()).toEqual(["m8", "m9"]);
+  });
   it("never puts women and men in the same vehicle when separation is on", () => {
     const base = lineProblem(4, 4);
     const p: VrpProblem = {

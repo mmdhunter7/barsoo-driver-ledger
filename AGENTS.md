@@ -39,7 +39,7 @@ use the editor.
 - All UI text is Persian, layout is RTL, dates use `formatJalali()` and numbers `toFaDigits()`/`formatNumber()`. Why: Persian-only product.
 - The public homepage is styled by `src/landing.css`, with every selector scoped under the `.bz` wrapper and loaded only from the index route head. Why: its hand-written CSS must not leak into the Tailwind-styled panels.
 - Smart assignment (`admin.planning.tsx`) saves and publishes the plan automatically right after solving; the save button only stores later manual edits. Why: the user asked that the system's arrangement be saved without an extra step.
-- Women get separate vehicles (`separateGroups` in `src/lib/vrp.ts`) by default when a shift's women riders reach `WOMEN_SEPARATE_THRESHOLD`; the admin can toggle it. Why: requested separate women's service when many women ride.
+- Women ride by route by default (one, two or all in one vehicle); the women-only option (`separateGroups` in `src/lib/vrp.ts`) is an admin toggle that starts off. Why: the user wants the route, not gender, to decide the seating.
 - Company contact details (phone, fax, email, postal code, head-office address) live in the `CONTACT` constant in `src/routes/index.tsx`. Why: one place to update.
 - The founding year is written in the Persian calendar (۱۳۷۲), never 1993. Why: user preference.
 - Standby uses an isolated snapshot table with admin-only update/delete policies and authenticated server functions; audit creation fields remain preserved. Why: administrators manage historical records without affecting operational transport.

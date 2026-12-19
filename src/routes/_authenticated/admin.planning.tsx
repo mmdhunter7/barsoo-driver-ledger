@@ -61,7 +61,6 @@ type Plan = {
 const hasPoint = (lat: number | null, lng: number | null) => isValidLatLng(lat, lng);
 
 /** From this many women riders in a shift, women get their own vehicles by default. */
-const WOMEN_SEPARATE_THRESHOLD = 3;
 
 function PlanningPage() {
   const { data: drivers } = useSuspenseQuery(driversQuery);
@@ -101,8 +100,8 @@ function PlanningPage() {
   const activeRiders = riders.filter((e) => !offEmployees.has(e.id));
   const activeFleet = fleet.filter((d) => !offDrivers.has(d.id));
   const womenCount = activeRiders.filter((e) => e.gender === "female").length;
-  // Many women riders → separate women-only services by default; the admin can override.
-  const separate = separateWomen ?? womenCount >= WOMEN_SEPARATE_THRESHOLD;
+  // By default the route decides how many women share a vehicle; the admin can ask for women-only services.
+  const separate = separateWomen ?? false;
   const capacity = activeFleet.reduce((s, d) => s + (d.vehicle?.capacity ?? 0), 0);
 
   const empCity = (e: EmployeeWithRefs): CityId | null => resolveCity(e.city, e.home_lat, e.home_lng);
@@ -368,7 +367,7 @@ function PlanningPage() {
           <span className="min-w-0">
             <span className="font-bold">سرویس مجزای بانوان</span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
-              {toFaDigits(womenCount)} خانم در این نوبت · {womenCount >= WOMEN_SEPARATE_THRESHOLD ? "به‌دلیل تعداد زیاد بانوان، به‌طور خودکار فعال شد" : `از ${toFaDigits(WOMEN_SEPARATE_THRESHOLD)} نفر به بالا خودکار فعال می‌شود`}
+              {toFaDigits(womenCount)} خانم در این نوبت · {separate ? "بانوان فقط در خودروی بانوان می‌نشینند" : "تعداد بانوان هر خودرو را مسیر تعیین می‌کند"}
             </span>
           </span>
           <Switch dir="rtl" className="[&>span[data-state=checked]]:-translate-x-4" checked={separate} onCheckedChange={(v) => { setSeparateWomen(v); setPlan(null); }} aria-label="سرویس مجزای بانوان" />

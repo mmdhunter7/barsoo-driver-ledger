@@ -23,31 +23,31 @@ const QUICK_GROUPS = [
     title: "عملیات و سفر",
     description: "برنامه‌ریزی، سوابق و سفرهای پروازی",
     items: [
-      { to: "/admin/planning", label: "چینش هوشمند", description: "چیدمان سرویس‌های رفت و برگشت", icon: RouteIcon },
-      { to: "/admin/missions", label: "مأموریت‌ها", description: "پوشه و ثبت کارکرد رانندگان", icon: CalendarClock },
-      { to: "/admin/standby", label: "در اختیار", description: "ثبت و مرور سوابق در اختیاری", icon: ClipboardList },
-      { to: "/admin/flights", label: "پروازها", description: "بلیط رفت و برگشت مسافران", icon: Plane },
+      { to: "/admin/planning", tone: "bg-tone-teal", label: "چینش هوشمند", description: "چیدمان سرویس‌های رفت و برگشت", icon: RouteIcon },
+      { to: "/admin/missions", tone: "bg-tone-blue", label: "مأموریت‌ها", description: "پوشه و ثبت کارکرد رانندگان", icon: CalendarClock },
+      { to: "/admin/standby", tone: "bg-tone-violet", label: "در اختیار", description: "ثبت و مرور سوابق در اختیاری", icon: ClipboardList },
+      { to: "/admin/flights", tone: "bg-tone-indigo", label: "پروازها", description: "بلیط رفت و برگشت مسافران", icon: Plane },
     ],
   },
   {
     title: "افراد و ناوگان",
     description: "پرونده‌ها، خودروها و مدارک",
     items: [
-      { to: "/admin/drivers", label: "رانندگان", description: "مشخصات، حقوق و خودروی راننده", icon: Users },
-      { to: "/admin/employees", label: "کارکنان", description: "آدرس و نوع سرویس کارکنان", icon: UsersRound },
-      { to: "/admin/vehicles", label: "خودروها", description: "پلاک، ظرفیت و وضعیت ناوگان", icon: Bus },
-      { to: "/admin/documents", label: "بیمه و مدارک", description: "هشدار قبل از پایان اعتبار", icon: ShieldCheck },
+      { to: "/admin/drivers", tone: "bg-tone-emerald", label: "رانندگان", description: "مشخصات، حقوق و خودروی راننده", icon: Users },
+      { to: "/admin/employees", tone: "bg-tone-rose", label: "کارکنان", description: "آدرس و نوع سرویس کارکنان", icon: UsersRound },
+      { to: "/admin/vehicles", tone: "bg-tone-amber", label: "خودروها", description: "پلاک، ظرفیت و وضعیت ناوگان", icon: Bus },
+      { to: "/admin/documents", tone: "bg-tone-slate", label: "بیمه و مدارک", description: "هشدار قبل از پایان اعتبار", icon: ShieldCheck },
     ],
   },
   {
     title: "مالی و ارتباطات",
     description: "حسابداری، پیام‌ها و تنظیمات",
     items: [
-      { to: "/admin/accounting", label: "حسابداری رانندگان", description: "صورت‌وضعیت ماهانه، اکسل و چاپ", icon: Calculator },
-      { to: "/admin/rewards", label: "پاداش و جریمه", description: "ثبت رویدادهای مالی و انضباطی", icon: Award },
-      { to: "/admin/messages", label: "پیام‌ها", description: "گفت‌وگوی کارکنان با مدیریت", icon: MessageSquareText },
-      { to: "/admin/sms", label: "پیامک", description: "پیگیری اعلان‌های ارسالی", icon: Send },
-      { to: "/admin/settings", label: "تنظیمات", description: "محل کار، ساعات و اطلاعات شرکت", icon: Settings },
+      { to: "/admin/accounting", tone: "bg-tone-emerald", label: "حسابداری رانندگان", description: "صورت‌وضعیت ماهانه، اکسل و چاپ", icon: Calculator },
+      { to: "/admin/rewards", tone: "bg-tone-amber", label: "پاداش و جریمه", description: "ثبت رویدادهای مالی و انضباطی", icon: Award },
+      { to: "/admin/messages", tone: "bg-tone-blue", label: "پیام‌ها", description: "گفت‌وگوی کارکنان با مدیریت", icon: MessageSquareText },
+      { to: "/admin/sms", tone: "bg-tone-rose", label: "پیامک", description: "پیگیری اعلان‌های ارسالی", icon: Send },
+      { to: "/admin/settings", tone: "bg-tone-slate", label: "تنظیمات", description: "محل کار، ساعات و اطلاعات شرکت", icon: Settings },
     ],
   },
 ] as const;
@@ -113,20 +113,27 @@ function AdminDashboard() {
         <div className="mb-4 flex items-end justify-between gap-3">
           <div><h2 className="text-lg font-black">دسترسی سریع</h2><p className="mt-1 text-xs text-muted-foreground">بخش‌های اصلی سامانه، دسته‌بندی‌شده برای دسترسی راحت‌تر</p></div>
         </div>
-        <div className="grid gap-4 xl:grid-cols-3">
+        <div className="space-y-5 rounded-3xl border bg-gradient-dashboard p-4 shadow-soft sm:p-5">
           {QUICK_GROUPS.map((group) => (
-            <section key={group.title} className="rounded-2xl border bg-card p-4 shadow-soft">
-              <div className="mb-3 border-b pb-3"><h3 className="text-sm font-black">{group.title}</h3><p className="mt-1 text-[11px] text-muted-foreground">{group.description}</p></div>
-              <div className="space-y-2">
+            <section key={group.title}>
+              <div className="mb-3"><h3 className="text-sm font-black">{group.title}</h3><p className="mt-1 text-[11px] text-muted-foreground">{group.description}</p></div>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
                 {group.items.map((item) => (
-                  <Link key={item.to} to={item.to} className="group flex items-center gap-3 rounded-xl border border-transparent bg-muted/60 p-3 transition hover:border-primary/30 hover:bg-accent">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-brand-soft text-primary transition group-hover:bg-gradient-brand group-hover:text-primary-foreground"><item.icon className="h-4 w-4" /></span>
-                    <span className="min-w-0 flex-1"><span className="block text-sm font-bold">{item.label}</span><span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{item.description}</span></span>
-                    <ArrowLeft className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:-translate-x-0.5 group-hover:text-primary" />
+                  <Link key={item.to} to={item.to} className={`group relative overflow-hidden rounded-2xl p-4 text-primary-foreground shadow-soft transition hover:-translate-y-0.5 hover:shadow-elegant ${item.tone}`}>
+                    <span aria-hidden className="pointer-events-none absolute -left-6 -top-8 h-24 w-24 rounded-full bg-primary-foreground/15 transition group-hover:scale-125" />
+                    <span className="relative flex items-start justify-between gap-2">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-foreground/20"><item.icon className="h-5 w-5" /></span>
+                      <ArrowLeft className="h-4 w-4 shrink-0 opacity-70 transition group-hover:-translate-x-0.5 group-hover:opacity-100" />
+                    </span>
+                    <span className="relative mt-3 block text-sm font-black">{item.label}</span>
+                    <span className="relative mt-1 block text-[11px] leading-5 text-primary-foreground/85">{item.description}</span>
                   </Link>
                 ))}
               </div>
             </section>
+          ))}
+        </div>
+      </section>
           ))}
         </div>
       </section>
