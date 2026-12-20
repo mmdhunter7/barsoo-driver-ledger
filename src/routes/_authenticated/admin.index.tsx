@@ -4,7 +4,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, Award, Bus, Calculator, CalendarClock, ClipboardList, Eye, EyeOff, Factory, MapPinOff, MessageSquareText, Plane, Route as RouteIcon, Send, Settings, ShieldCheck, Users, UsersRound, Wallet } from "lucide-react";
 import { PageHeader, StatCard } from "@/components/app/AppShell";
 import { driversQuery, employeesQuery, meQuery, settingsQuery, vehiclesQuery } from "@/lib/queries";
-import { formatTime, formatToman, toFaDigits, TRANSPORT_PREF_LABEL } from "@/lib/fa";
+import plantPhoto from "@/assets/steel-plant-bardsir.webp.asset.json";
+import { formatToman, toFaDigits, TRANSPORT_PREF_LABEL } from "@/lib/fa";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({ meta: [{ title: "داشبورد مدیریت · مدیر | برسو" }, { name: "description", content: "داشبورد مدیریت · مدیر در سامانهٔ حمل‌ونقل کارکنان مهندسی برسو." }, { property: "og:title", content: "داشبورد مدیریت · مدیر | برسو" }, { property: "og:description", content: "داشبورد مدیریت · مدیر در سامانهٔ حمل‌ونقل کارکنان مهندسی برسو." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -144,10 +145,7 @@ function AdminDashboard() {
             <h2 className="text-sm font-bold">{settings?.workplace_name}</h2>
           </div>
           <p className="mt-1 text-xs leading-6 text-navy-foreground/70">{settings?.workplace_address}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-xl glass-dark px-3 py-2"><div className="text-[11px] text-navy-foreground/60">رسیدن صبح</div><div className="font-bold">{formatTime(settings?.morning_arrival_time)}</div></div>
-            <div className="rounded-xl glass-dark px-3 py-2"><div className="text-[11px] text-navy-foreground/60">حرکت عصر</div><div className="font-bold">{formatTime(settings?.afternoon_departure_time)}</div></div>
-          </div>
+          <img src={plantPhoto.url} alt="کارخانهٔ فولاد بردسیر" width={1200} height={675} loading="lazy" className="mt-3 aspect-video w-full rounded-xl object-cover" />
         </section>
       </div>
     </div>
