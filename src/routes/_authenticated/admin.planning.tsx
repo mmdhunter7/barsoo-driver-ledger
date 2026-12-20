@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Bus, CheckCircle2, ChevronDown, Loader2, MapPinOff, Moon, Route as RouteIcon, Save, Search, Sparkles, Sun, Users } from "lucide-react";
+import { AlertTriangle, Bus, CheckCircle2, ChevronDown, Loader2, MapPinOff, Maximize2, Minimize2, Moon, Route as RouteIcon, Save, Search, Sparkles, Sun, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/AppShell";
 import { LeafletMap, routeTone, type MapLine, type MapMarker } from "@/components/map/LeafletMap";
@@ -278,6 +278,9 @@ function PlanningPage() {
   }
 
   // map content
+  const [focus, setFocus] = useState<string | null>(null);
+  const [fullMap, setFullMap] = useState(false);
+  const focusId = plan?.routes.some((r) => r.driverId === focus && r.passengerIds.length) ? focus : null;
   const mapData = useMemo(() => {
     if (!plan) return missionsToMap(savedOfKind);
     const markers: MapMarker[] = [{ id: "wp", lat: workplace.lat, lng: workplace.lng, tone: 0, shape: "depot", title: settings?.workplace_name ?? "محل کار" }];
@@ -285,23 +288,24 @@ function PlanningPage() {
     plan.routes.forEach((r, i) => {
       const tone = routeTone(i);
       const d = driverById.get(r.driverId)!;
-      markers.push({ id: `h-${r.driverId}`, lat: d.start_lat!, lng: d.start_lng!, tone: r.passengerIds.length ? tone : -1, shape: "home", text: "ر", title: `راننده: ${d.profile.full_name}` });
+      const faded = focusId !== null && focusId !== r.driverId;
+      markers.push({ id: `h-${r.driverId}`, lat: d.start_lat!, lng: d.start_lng!, tone: r.passengerIds.length ? tone : -1, shape: "home", text: "ر", title: `راننده: ${d.profile.full_name}`, faded });
       r.passengerIds.forEach((id, k) => {
         const e = empById.get(id)!;
-        markers.push({ id, lat: e.home_lat!, lng: e.home_lng!, tone, text: toFaDigits(k + 1), title: `${e.profile.full_name} — ${toFaDigits(r.times.stops[k] ?? "")}` });
+        markers.push({ id, lat: e.home_lat!, lng: e.home_lng!, tone, text: toFaDigits(k + 1), title: `${e.profile.full_name} — ${toFaDigits(r.times.stops[k] ?? "")}`, faded });
       });
       if (r.passengerIds.length) {
         const coords = r.coords ?? routePoints(plan.problem, r.driverId, r.passengerIds).map((p) => [p.lat, p.lng] as [number, number]);
-        lines.push({ id: r.driverId, coords, tone, dashed: !r.coords });
+        lines.push({ id: r.driverId, coords, tone, dashed: !r.coords, faded });
       }
     });
     plan.unassigned.forEach((id) => {
       const e = empById.get(id)!;
-      markers.push({ id, lat: e.home_lat!, lng: e.home_lng!, tone: -1, text: "!", title: `بدون خودرو: ${e.profile.full_name}` });
+      markers.push({ id, lat: e.home_lat!, lng: e.home_lng!, tone: -1, text: "!", title: `بدون خودرو: ${e.profile.full_name}`, faded: focusId !== null });
     });
     return { markers, lines };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, savedOfKind.map((m) => m.id).join(",")]);
+  }, [plan, focusId, savedOfKind.map((m) => m.id).join(",")]);
 
   const usedRoutes = plan?.routes.filter((r) => r.passengerIds.length) ?? [];
   const totalKm = usedRoutes.reduce((s, r) => s + r.distance, 0) / 1000;
@@ -417,8 +421,26 @@ function PlanningPage() {
       </section>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_1fr]">
-        <div className="xl:sticky xl:top-24 xl:self-start">
-          <LeafletMap center={DEFAULT_MAP_CENTER} zoom={12} markers={mapData.markers} lines={mapData.lines} fitKey={`${fit}-${plan ? "p" : savedOfKind.length}-${date}-${kind}`} className="h-[55vh] min-h-80 xl:h-[70vh]" />
+        <div className={cn(fullMap ? "fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-background p-3" : "xl:sticky xl:top-24 xl:self-start")}>
+          <div className={cn("relative", fullMap && "min-h-0 flex-1")}>
+            <LeafletMap center={DEFAULT_MAP_CENTER} zoom={12} markers={mapData.markers} lines={mapData.lines} fitKey={`${fit}-${plan ? "p" : savedOfKind.length}-${date}-${kind}-${focusId ?? ""}-${fullMap}`} className={fullMap ? "h-full min-h-80" : "h-[55vh] min-h-80 xl:h-[70vh]"} />
+            <Button type="button" size="sm" variant="secondary" className="absolute left-3 top-3 z-10 shadow-soft" onClick={() => setFullMap((v) => !v)}>
+              {fullMap ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              {fullMap ? "بستن نقشه" : "تمام‌صفحه"}
+            </Button>
+          </div>
+          {plan && usedRoutes.length ? (
+            <div className={cn("flex flex-wrap gap-2", !fullMap && "mt-3")} role="group" aria-label="راهنمای مسیرها">
+              <button type="button" aria-pressed={focusId === null} onClick={() => setFocus(null)} className={cn("rounded-full border px-3 py-1.5 text-xs transition", focusId === null ? "border-primary bg-accent font-bold text-accent-foreground" : "hover:bg-muted")}>همهٔ مسیرها</button>
+              {plan.routes.map((r, i) => r.passengerIds.length ? (
+                <button key={r.driverId} type="button" aria-pressed={focusId === r.driverId} onClick={() => setFocus(focusId === r.driverId ? null : r.driverId)} className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition", focusId === r.driverId ? "border-primary bg-accent font-bold text-accent-foreground" : "hover:bg-muted")}>
+                  <span className={cn("h-3 w-3 shrink-0 rounded-full", `bg-route-${routeTone(i)}`)} />
+                  <span className="max-w-32 truncate">{driverById.get(r.driverId)?.profile.full_name}</span>
+                  <span className="text-muted-foreground">{toFaDigits(r.passengerIds.length)} نفر</span>
+                </button>
+              ) : null)}
+            </div>
+          ) : null}
           {plan?.source === "estimate" ? <p className="mt-2 text-xs text-warning-foreground">مسیرها تقریبی هستند (سرویس جاده‌ای در دسترس نبود).</p> : null}
         </div>
 

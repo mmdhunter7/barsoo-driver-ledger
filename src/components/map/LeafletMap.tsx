@@ -14,8 +14,10 @@ export type MapMarker = {
   /** route colour slot 1..8; 0 = workplace, -1 = neutral pin */
   tone?: number;
   shape?: "pin" | "home" | "depot";
+  /** drawn pale, and left out when the view is fitted */
+  faded?: boolean;
 };
-export type MapLine = { id: string; coords: [number, number][]; tone: number; dashed?: boolean };
+export type MapLine = { id: string; coords: [number, number][]; tone: number; dashed?: boolean; faded?: boolean };
 
 export function routeTone(i: number) {
   return (i % 8) + 1;
@@ -76,14 +78,14 @@ export function LeafletMap(props: {
     layer.clearLayers();
     for (const ln of lines) {
       if (ln.coords.length < 2) continue;
-      L.polyline(ln.coords, { className: cn("route-line", `route-c${ln.tone}`, ln.dashed && "route-dashed"), weight: 5, opacity: 0.9 }).addTo(layer);
+      L.polyline(ln.coords, { className: cn("route-line", `route-c${ln.tone}`, ln.dashed && "route-dashed"), weight: ln.faded ? 3 : 5, opacity: ln.faded ? 0.18 : 0.9 }).addTo(layer);
     }
     for (const m of markers) {
       const tone = m.tone ?? -1;
       const shape = m.shape ?? "pin";
       const html = `<div class="map-pin map-pin-${shape} ${tone > 0 ? `pin-c${tone}` : tone === 0 ? "pin-depot" : "pin-neutral"}"><span>${m.text ?? ""}</span></div>`;
       const icon = L.divIcon({ html, className: "map-pin-wrap", iconSize: [30, 30], iconAnchor: [15, 30] });
-      const mk = L.marker([m.lat, m.lng], { icon, title: m.title });
+      const mk = L.marker([m.lat, m.lng], { icon, title: m.title, opacity: m.faded ? 0.25 : 1, zIndexOffset: m.faded ? 0 : 500 });
       if (m.title) mk.bindTooltip(m.title, { direction: "top", offset: [0, -28] });
       mk.addTo(layer);
     }
@@ -94,7 +96,12 @@ export function LeafletMap(props: {
     const L = LRef.current;
     const map = mapRef.current;
     if (!ready || !L || !map) return;
-    const pts: [number, number][] = [...markers.map((m) => [m.lat, m.lng] as [number, number]), ...lines.flatMap((l) => l.coords)];
+    const pick = (all: boolean): [number, number][] => [
+      ...markers.filter((m) => all || !m.faded).map((m) => [m.lat, m.lng] as [number, number]),
+      ...lines.filter((l) => all || !l.faded).flatMap((l) => l.coords),
+    ];
+    const focused = pick(false);
+    const pts = focused.length ? focused : pick(true);
     if (pts.length === 0) return;
     if (pts.length === 1) map.setView(pts[0]!, Math.max(map.getZoom(), 15));
     else map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 16 });
