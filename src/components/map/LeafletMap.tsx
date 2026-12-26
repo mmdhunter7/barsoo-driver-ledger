@@ -19,6 +19,10 @@ export type MapMarker = {
 };
 export type MapLine = { id: string; coords: [number, number][]; tone: number; dashed?: boolean; faded?: boolean };
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 export function routeTone(i: number) {
   return (i % 8) + 1;
 }
@@ -83,10 +87,10 @@ export function LeafletMap(props: {
     for (const m of markers) {
       const tone = m.tone ?? -1;
       const shape = m.shape ?? "pin";
-      const html = `<div class="map-pin map-pin-${shape} ${tone > 0 ? `pin-c${tone}` : tone === 0 ? "pin-depot" : "pin-neutral"}"><span>${m.text ?? ""}</span></div>`;
+      const html = `<div class="map-pin map-pin-${shape} ${tone > 0 ? `pin-c${tone}` : tone === 0 ? "pin-depot" : "pin-neutral"}"><span>${escapeHtml(m.text ?? "")}</span></div>`;
       const icon = L.divIcon({ html, className: "map-pin-wrap", iconSize: [30, 30], iconAnchor: [15, 30] });
       const mk = L.marker([m.lat, m.lng], { icon, title: m.title, opacity: m.faded ? 0.25 : 1, zIndexOffset: m.faded ? 0 : 500 });
-      if (m.title) mk.bindTooltip(m.title, { direction: "top", offset: [0, -28] });
+      if (m.title) mk.bindTooltip(escapeHtml(m.title), { direction: "top", offset: [0, -28] });
       mk.addTo(layer);
     }
   }, [ready, markers, lines]);

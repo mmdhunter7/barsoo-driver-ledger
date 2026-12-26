@@ -7,6 +7,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     const chain = {
       select: () => chain,
       eq: (key: string, value: string) => { rows = rows.filter((row) => row[key as keyof typeof row] === value); return chain; },
+      is: () => chain,
       gte: () => chain,
       lte: () => chain,
       order: () => chain,
