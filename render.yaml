@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: barsoo-fleet-compass
+    runtime: node
+    plan: free
+    region: frankfurt
+    # Render builds a Node server here. The logo/photo files are fetched from the live
+    # Freebuff site at build time, because they are not stored in this repository.
+    buildCommand: >-
+      mkdir -p public/assets/barsoo &&
+      curl -fsSL -o public/assets/barsoo/barsoo-logo-full.png https://barsoo-fleet-compass-n7eiz2.freebuff.site/assets/barsoo/barsoo-logo-full.png &&
+      curl -fsSL -o public/assets/barsoo/barsoo-logo-icon.png https://barsoo-fleet-compass-n7eiz2.freebuff.site/assets/barsoo/barsoo-logo-icon.png &&
+      curl -fsSL -o public/assets/barsoo/steel-plant-bardsir.webp https://barsoo-fleet-compass-n7eiz2.freebuff.site/assets/barsoo/steel-plant-bardsir.webp &&
+      npm install && npm run build
+    startCommand: node .output/server/index.mjs
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: BUILD_TARGET
+        value: node
+      - key: SUPABASE_PROJECT_ID
+        value: iuibtfnlppkmxigcgvxx
+      - key: SUPABASE_URL
+        value: https://c--6dd9ac00-c765-465e-b8bf-a5389c90e7f8-prod.lovable.cloud
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_u7xdTGFQrWD8lbEQ0933Fw_HpK6EPZ6
+      - key: VITE_SUPABASE_PROJECT_ID
+        value: iuibtfnlppkmxigcgvxx
+      - key: VITE_SUPABASE_URL
+        value: https://c--6dd9ac00-c765-465e-b8bf-a5389c90e7f8-prod.lovable.cloud
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_u7xdTGFQrWD8lbEQ0933Fw_HpK6EPZ6
+      - key: VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY
+        value: AIzaSyBmvJph4LmrbtW7skeczzpBIyb9WWzFKo4
+      - key: VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID
+        value: 8cf62bfe6410f7e8fb7910a486ac4175
