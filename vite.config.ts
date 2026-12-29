@@ -17,5 +17,5 @@ export default defineConfig({
   },
   // BUILD_TARGET=node builds a Node server for hosts like Render (node .output/server/index.mjs).
   // Without it, the build stays on the default Cloudflare target used by Freebuff Sites.
-  ...(process.env.BUILD_TARGET === "node" ? { nitro: { preset: "node-server" } } : {}),
+  ...(process.env["BUILD_TARGET"] === "node" ? { nitro: { preset: "node-server" } } : {}),
 });
